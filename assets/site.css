@@ -887,6 +887,20 @@ section { position: relative; }
   transition: all 240ms;
 }
 .contact-form .submit:hover { background: var(--muted-gold); color: #2b1f05; }
+.contact-form .field-error {
+  display: block;
+  font-size: 11px;
+  color: #f87171 !important;
+  margin-top: 6px;
+  min-height: 14px;
+  opacity: 0;
+  transition: opacity 180ms;
+  letter-spacing: 0.03em;
+}
+.contact-form .field--error .field-error { opacity: 1; }
+.contact-form .field--error input,
+.contact-form .field--error textarea,
+.contact-form .field--error select { border-color: #ef4444; }
 
 .contact-info h3 {
   font-family: var(--font-display);

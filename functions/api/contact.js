@@ -1,18 +1,24 @@
-export async function onRequestPost(context) {
-  const { request, env } = context;
+const ALLOWED_ORIGIN = 'https://4a368b93.ninonepixglobal.pages.dev';
 
-  const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
+function corsHeaders(origin) {
+  const allowed = origin === ALLOWED_ORIGIN ? origin : 'null';
+  return {
+    'Access-Control-Allow-Origin': allowed,
     'Content-Type': 'application/json',
   };
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const origin = request.headers.get('Origin') || '';
+  const headers = corsHeaders(origin);
 
   let body;
   try {
     body = await request.json();
   } catch {
     return new Response(JSON.stringify({ ok: false, error: 'Invalid request body' }), {
-      status: 400,
-      headers: corsHeaders,
+      status: 400, headers,
     });
   }
 
@@ -20,16 +26,38 @@ export async function onRequestPost(context) {
 
   if (!name || !email || !message) {
     return new Response(JSON.stringify({ ok: false, error: 'Missing required fields' }), {
-      status: 400,
-      headers: corsHeaders,
+      status: 400, headers,
+    });
+  }
+
+  if (typeof name !== 'string' || name.length > 120) {
+    return new Response(JSON.stringify({ ok: false, error: 'Name too long (max 120 characters)' }), {
+      status: 400, headers,
+    });
+  }
+
+  if (typeof email !== 'string' || email.length > 254) {
+    return new Response(JSON.stringify({ ok: false, error: 'Email too long' }), {
+      status: 400, headers,
+    });
+  }
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return new Response(JSON.stringify({ ok: false, error: 'Invalid email address' }), {
+      status: 400, headers,
+    });
+  }
+
+  if (typeof message !== 'string' || message.length > 5000) {
+    return new Response(JSON.stringify({ ok: false, error: 'Message too long (max 5000 characters)' }), {
+      status: 400, headers,
     });
   }
 
   const apiKey = env.RESEND_API_KEY;
   if (!apiKey) {
     return new Response(JSON.stringify({ ok: false, error: 'Mail service not configured' }), {
-      status: 500,
-      headers: corsHeaders,
+      status: 500, headers,
     });
   }
 
@@ -70,22 +98,27 @@ export async function onRequestPost(context) {
   });
 
   if (!res.ok) {
-    const err = await res.text();
-    console.error('Resend error:', err);
+    try {
+      const errData = await res.json();
+      console.error('Resend error:', errData);
+    } catch {
+      console.error('Resend error: non-JSON response, status', res.status);
+    }
     return new Response(JSON.stringify({ ok: false, error: 'Failed to send message' }), {
-      status: 502,
-      headers: corsHeaders,
+      status: 502, headers,
     });
   }
 
-  return new Response(JSON.stringify({ ok: true }), { status: 200, headers: corsHeaders });
+  return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
 }
 
-export async function onRequestOptions() {
+export async function onRequestOptions(context) {
+  const origin = context.request.headers.get('Origin') || '';
+  const allowed = origin === ALLOWED_ORIGIN ? origin : 'null';
   return new Response(null, {
     status: 204,
     headers: {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': allowed,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
     },
